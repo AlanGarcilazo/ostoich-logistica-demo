@@ -44,7 +44,11 @@ export async function handleRequest(request: Request): Promise<Response> {
     const handler = await (ready ??= start().catch((error) => { ready = undefined; throw error; }));
     const event = {
       version: '2.0', rawPath: path, rawQueryString: url.search.slice(1), body, isBase64Encoded: false,
-      headers: { 'content-type': request.headers.get('content-type') || 'application/json', host: url.host },
+      headers: {
+        'content-type': request.headers.get('content-type') || 'application/json',
+        ...(body === undefined ? {} : { 'content-length': String(Buffer.byteLength(body)) }),
+        host: url.host,
+      },
       requestContext: { http: { method: request.method, path, protocol: 'HTTP/1.1', sourceIp: '127.0.0.1' } },
     };
     const reply = await current.run(operations, () => handler(event, {})) as GatewayResponse;
