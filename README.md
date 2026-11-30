@@ -94,8 +94,8 @@ El workflow de GitHub Actions inicia la instalación completa con PostgreSQL y e
 
 ## Demo pública en Netlify
 
-La publicación usa React y una API de Netlify Functions en el mismo dominio. Cada navegador recibe una cookie de sesión y su propia base SQLite con seis clientes y doce cotizaciones. Los cambios se guardan en Netlify Blobs y se recuperan al recargar. Una escritura compara la versión leída con la guardada para proteger las operaciones concurrentes. La sesión dura siete días y una tarea diaria elimina las copias vencidas. Para probar, usá datos ficticios.
+La publicación usa React en Netlify, una API NestJS en Netlify Functions y PostgreSQL administrado por Neon. Los controladores y las reglas son los mismos que se ejecutan en Docker. Prisma vincula cada cliente, tarifa, cálculo, cotización y movimiento con un espacio de prueba. Las claves foráneas mantienen las relaciones dentro de ese espacio.
 
-El despliegue público utiliza las mismas reglas de cotización y caja que NestJS. La instalación con Docker ejecuta la versión relacional con PostgreSQL y Prisma. El workflow de integración verifica esa instalación al publicar cada cambio.
+Cada navegador recibe una cookie segura y arranca con seis clientes y doce cotizaciones. La base guarda un hash del identificador de sesión. La sesión dura siete días y una tarea diaria elimina los espacios vencidos. Para probar, usá datos ficticios.
 
-Para desplegar una copia, importá el repositorio desde Netlify con la raíz del proyecto como directorio base. `netlify.toml` define el comando de compilación, las funciones y la redirección de `/api`. No hace falta configurar una clave de mapas para probar los siete corredores de referencia.
+Para publicar una copia, importá el repositorio en Netlify con la raíz como directorio base y configurá `DATABASE_URL` como secreto del contexto de producción para una base PostgreSQL dedicada. El build aplica las migraciones. Las vistas previas sin esa variable ejecutan una copia SQLite por navegador en Netlify Blobs. Una escritura en una vista previa compara la versión guardada para proteger los cambios concurrentes. El catálogo de siete ciudades funciona sin configurar una clave de mapas.

@@ -37,32 +37,40 @@ function unique(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 export class PrismaStore implements Repository {
-  private readonly db: Prisma.TransactionClient;
-  constructor(db: Prisma.TransactionClient) {
-    this.db = db;
-  }
+  constructor(private readonly db: Prisma.TransactionClient, private readonly workspaceId = 'local') {}
 
   async clients() {
-    const rows = await this.db.client.findMany({ orderBy: { name: 'asc' } });
+    const rows = await this.db.client.findMany({
+      where: { workspaceId: this.workspaceId }, omit: { workspaceId: true }, orderBy: { name: 'asc' },
+    });
     return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
   }
   async saveClient(client: Client) {
     try {
-      await this.db.client.upsert({ where: { id: client.id }, create: client, update: client });
+      await this.db.client.upsert({
+        where: { workspaceId_id: { workspaceId: this.workspaceId, id: client.id } },
+        create: { ...client, workspaceId: this.workspaceId }, update: client,
+      });
     } catch (err) {
       if (unique(err)) conflict('Ya existe un cliente con ese nombre.');
       throw err;
     }
   }
   tariffs() {
-    return this.db.tariff.findMany({ orderBy: { base: 'asc' } });
+    return this.db.tariff.findMany({
+      where: { workspaceId: this.workspaceId }, omit: { workspaceId: true }, orderBy: { base: 'asc' },
+    });
   }
   async saveTariff(tariff: Tariff) {
-    await this.db.tariff.upsert({ where: { code: tariff.code }, create: tariff, update: tariff });
+    await this.db.tariff.upsert({
+      where: { workspaceId_code: { workspaceId: this.workspaceId, code: tariff.code } },
+      create: { ...tariff, workspaceId: this.workspaceId }, update: tariff,
+    });
   }
   async saveEstimate(e: Estimate) {
     await this.db.estimate.create({
       data: {
+        workspaceId: this.workspaceId,
         id: e.id,
         createdAt: e.createdAt,
         route: e.route as unknown as Prisma.InputJsonValue,
@@ -76,21 +84,21 @@ export class PrismaStore implements Repository {
     });
   }
   async estimate(id: string) {
-    const row = await this.db.estimate.findUnique({ where: { id } });
+    const row = await this.db.estimate.findUnique({ where: { id, workspaceId: this.workspaceId } });
     return row ? unpack(row) : null;
   }
   async quotes() {
     return (
-      await this.db.quote.findMany({ include: { estimate: true }, orderBy: { number: 'desc' } })
+      await this.db.quote.findMany({ where: { workspaceId: this.workspaceId }, include: { estimate: true }, orderBy: { number: 'desc' } })
     ).map(toQuote);
   }
   async quote(number: number) {
-    const row = await this.db.quote.findUnique({ where: { number }, include: { estimate: true } });
+    const row = await this.db.quote.findUnique({ where: { number, workspaceId: this.workspaceId }, include: { estimate: true } });
     return row ? toQuote(row) : null;
   }
   async quoteForEstimate(id: string) {
     const row = await this.db.quote.findUnique({
-      where: { estimateId: id },
+      where: { workspaceId_estimateId: { workspaceId: this.workspaceId, estimateId: id } },
       include: { estimate: true },
     });
     return row ? toQuote(row) : null;
@@ -100,7 +108,7 @@ export class PrismaStore implements Repository {
     try {
       return toQuote(
         await this.db.quote.create({
-          data: { ...fields, estimateId: estimate.id },
+          data: { ...fields, workspaceId: this.workspaceId, estimateId: estimate.id },
           include: { estimate: true },
         }),
       );
@@ -114,12 +122,14 @@ export class PrismaStore implements Repository {
   }
   async transition(number: number, status: QuoteStatus) {
     return (
-      (await this.db.quote.updateMany({ where: { number, status: 'pending' }, data: { status } }))
+      (await this.db.quote.updateMany({ where: { workspaceId: this.workspaceId, number, status: 'pending' }, data: { status } }))
         .count === 1
     );
   }
   async movements(): Promise<Movement[]> {
-    const rows = await this.db.movement.findMany({ orderBy: [{ date: 'desc' }, { createdAt: 'desc' }] });
+    const rows = await this.db.movement.findMany({
+      where: { workspaceId: this.workspaceId }, omit: { workspaceId: true }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+    });
     return rows.map((row) => ({
       ...row,
       kind: row.kind as Movement['kind'],
@@ -128,11 +138,13 @@ export class PrismaStore implements Repository {
   }
   async insertMovement(entry: Movement): Promise<Movement> {
     try {
-      await this.db.movement.create({ data: entry });
+      await this.db.movement.create({ data: { ...entry, workspaceId: this.workspaceId } });
       return entry;
     } catch (err) {
       if (unique(err)) {
-        const row = await this.db.movement.findUnique({ where: { id: entry.id } });
+        const row = await this.db.movement.findUnique({
+          where: { workspaceId_id: { workspaceId: this.workspaceId, id: entry.id } }, omit: { workspaceId: true },
+        });
         if (row)
           return { ...row, kind: row.kind as Movement['kind'], createdAt: row.createdAt.toISOString() };
         conflict('Ya se registró el cobro de esta cotización.');

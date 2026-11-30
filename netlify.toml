@@ -1,5 +1,5 @@
 [build]
-  command = "npm --prefix netlify install --no-audit --no-fund && npm --prefix frontend ci && npm --prefix frontend run build"
+  command = "npm --prefix netlify install --include=dev --no-audit --no-fund && npm --prefix frontend ci && npm --prefix frontend run build && node netlify/build-api.mjs"
   publish = "frontend/dist"
 
 [build.environment]
@@ -9,7 +9,7 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
-  included_files = ["local/schema.sql"]
+  included_files = ["local/schema.sql", "netlify-runtime/**"]
 
 [[redirects]]
   from = "/api/*"

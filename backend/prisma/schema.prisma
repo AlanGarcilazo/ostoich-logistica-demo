@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -7,25 +8,43 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Client {
-  id        String   @id @db.Uuid
-  name      String
-  contact   String
-  email     String
-  phone     String
-  createdAt DateTime @db.Timestamptz(3)
+model Workspace {
+  id        String    @id
+  expiresAt DateTime? @db.Timestamptz(3)
+  clients   Client[]
+  tariffs   Tariff[]
+  estimates Estimate[]
   quotes    Quote[]
+  movements Movement[]
+  @@index([expiresAt])
+}
+
+model Client {
+  id          String   @id @db.Uuid
+  workspaceId String   @default("local")
+  name        String
+  contact     String
+  email       String
+  phone       String
+  createdAt   DateTime @db.Timestamptz(3)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  quotes      Quote[]
+  @@unique([workspaceId, id])
 }
 
 model Tariff {
-  code  String @id
-  name  String
-  base  Int
-  perKm Int
+  workspaceId String @default("local")
+  code        String
+  name        String
+  base        Int
+  perKm       Int
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@id([workspaceId, code])
 }
 
 model Estimate {
   id             String   @id @db.Uuid
+  workspaceId    String   @default("local")
   createdAt      DateTime @db.Timestamptz(3)
   route          Json
   serviceCode    String
@@ -34,31 +53,41 @@ model Estimate {
   perKm          Int
   distanceCharge Int
   total          Int
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   quote          Quote?
+  @@unique([workspaceId, id])
 }
 
 model Quote {
-  number     Int       @id @default(autoincrement())
-  clientId   String    @db.Uuid
-  clientName String
-  estimateId String    @unique @db.Uuid
-  status     String
-  notes      String
-  createdAt  DateTime  @db.Timestamptz(3)
-  client     Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  estimate   Estimate  @relation(fields: [estimateId], references: [id], onDelete: Restrict)
-  movement   Movement?
+  number      Int       @id @default(autoincrement())
+  workspaceId String    @default("local")
+  clientId    String    @db.Uuid
+  clientName  String
+  estimateId  String    @db.Uuid
+  status      String
+  notes       String
+  createdAt   DateTime  @db.Timestamptz(3)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  client      Client    @relation(fields: [workspaceId, clientId], references: [workspaceId, id], onDelete: Cascade)
+  estimate    Estimate  @relation(fields: [workspaceId, estimateId], references: [workspaceId, id], onDelete: Cascade)
+  movement    Movement?
+  @@unique([workspaceId, number])
+  @@unique([workspaceId, estimateId])
   @@index([clientId, createdAt])
 }
 
 model Movement {
-  id          String   @id @db.Uuid
+  id          String    @db.Uuid
+  workspaceId String    @default("local")
   kind        String
   amount      Int
   concept     String
-  date        String   @db.VarChar(10)
-  createdAt   DateTime @db.Timestamptz(3)
-  quoteNumber Int?     @unique
-  quote       Quote?   @relation(fields: [quoteNumber], references: [number], onDelete: Restrict)
+  date        String    @db.VarChar(10)
+  createdAt   DateTime  @db.Timestamptz(3)
+  quoteNumber Int?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  quote       Quote?    @relation(fields: [workspaceId, quoteNumber], references: [workspaceId, number], onDelete: Cascade)
+  @@id([workspaceId, id])
+  @@unique([workspaceId, quoteNumber])
   @@index([date])
 }

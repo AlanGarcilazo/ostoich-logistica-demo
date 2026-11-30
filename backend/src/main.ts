@@ -1,25 +1,13 @@
-import 'reflect-metadata';
-import { Module } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
 import { PrismaClient } from '@prisma/client';
-import { DomainError } from '../../core/errors.ts';
 import { Operations } from '../../core/operations.ts';
 import { initialize } from '../../core/seed.ts';
 import { routing } from '../../core/google.ts';
 import { PrismaStore } from './prisma-store.ts';
-import { LogisticsController } from './logistics.controller.ts';
-import { ApiErrors } from './api-errors.filter.ts';
+import { createApi } from './app.ts';
 
 const prisma = new PrismaClient();
 const store = new PrismaStore(prisma);
 const key = process.env.GOOGLE_ROUTES_API_KEY;
-@Module({
-  controllers: [LogisticsController],
-  providers: [
-    { provide: Operations, useValue: new Operations(store, routing(key), key ? 'google' : 'reference') },
-  ],
-})
-class AppModule {}
 
 async function main() {
   await prisma.$transaction(
@@ -29,16 +17,10 @@ async function main() {
     },
     { timeout: 30000 },
   );
-  const app = await NestFactory.create(AppModule);
-  app.useGlobalPipes({
-    transform(value, metadata) {
-      if (metadata.type === 'body' && (!value || typeof value !== 'object' || Array.isArray(value))) {
-        throw new DomainError(400, 'El formulario no tiene un formato válido.');
-      }
-      return value;
-    },
+  const app = await createApi({
+    provide: Operations,
+    useValue: new Operations(store, routing(key), key ? 'google' : 'reference'),
   });
-  app.useGlobalFilters(new ApiErrors());
   app.enableCors({ origin: process.env.WEB_ORIGIN ?? 'http://localhost:5173' });
   app.enableShutdownHooks();
   await app.listen(Number(process.env.PORT ?? 4318), process.env.HOST ?? '127.0.0.1');
