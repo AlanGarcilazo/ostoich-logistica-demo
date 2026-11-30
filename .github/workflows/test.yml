@@ -1,0 +1,19 @@
+name: Verificar aplicación
+on: [push, pull_request]
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - run: docker compose up --build --wait --wait-timeout 240
+      - run: node tests/postgres-smoke.mjs
+        env:
+          OSTOICH_TEST_URL: http://127.0.0.1:4319
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down -v

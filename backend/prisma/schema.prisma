@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Client {
+  id        String   @id @db.Uuid
+  name      String
+  contact   String
+  email     String
+  phone     String
+  createdAt DateTime @db.Timestamptz(3)
+  quotes    Quote[]
+}
+
+model Tariff {
+  code  String @id
+  name  String
+  base  Int
+  perKm Int
+}
+
+model Estimate {
+  id             String   @id @db.Uuid
+  createdAt      DateTime @db.Timestamptz(3)
+  route          Json
+  serviceCode    String
+  serviceName    String
+  base           Int
+  perKm          Int
+  distanceCharge Int
+  total          Int
+  quote          Quote?
+}
+
+model Quote {
+  number     Int       @id @default(autoincrement())
+  clientId   String    @db.Uuid
+  clientName String
+  estimateId String    @unique @db.Uuid
+  status     String
+  notes      String
+  createdAt  DateTime  @db.Timestamptz(3)
+  client     Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  estimate   Estimate  @relation(fields: [estimateId], references: [id], onDelete: Restrict)
+  movement   Movement?
+  @@index([clientId, createdAt])
+}
+
+model Movement {
+  id          String   @id @db.Uuid
+  kind        String
+  amount      Int
+  concept     String
+  date        String   @db.VarChar(10)
+  createdAt   DateTime @db.Timestamptz(3)
+  quoteNumber Int?     @unique
+  quote       Quote?   @relation(fields: [quoteNumber], references: [number], onDelete: Restrict)
+  @@index([date])
+}

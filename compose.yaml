@@ -1,0 +1,44 @@
+name: ostoich
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ostoich
+      POSTGRES_USER: ostoich
+      POSTGRES_PASSWORD: ${OSTOICH_DB_PASSWORD:-ostoich_local}
+    volumes:
+      - ostoich-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ostoich -d ostoich"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  api:
+    build:
+      context: .
+      target: api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://ostoich:${OSTOICH_DB_PASSWORD:-ostoich_local}@db:5432/ostoich?schema=public
+      DEMO_SEED: "true"
+      HOST: 0.0.0.0
+      PORT: "4318"
+      GOOGLE_ROUTES_API_KEY: ${GOOGLE_ROUTES_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4318/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "127.0.0.1:4319:80"
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  ostoich-data:
