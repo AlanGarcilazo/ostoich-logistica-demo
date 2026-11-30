@@ -130,8 +130,8 @@ function App() {
           <div className="sidebar-rule" />
           <span className="profile-avatar">OP</span>
           <div>
-            <strong>Operador local</strong>
-            <small>Administración</small>
+            <strong>{import.meta.env.VITE_PUBLIC_DEMO === 'true' ? 'Espacio de prueba' : 'Operador local'}</strong>
+            <small>{import.meta.env.VITE_PUBLIC_DEMO === 'true' ? 'Datos de esta visita' : 'Administración'}</small>
           </div>
         </div>
       </aside>

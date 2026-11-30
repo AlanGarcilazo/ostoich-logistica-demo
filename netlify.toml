@@ -1,9 +1,21 @@
 [build]
-  command = "npm --prefix frontend ci && npm --prefix frontend run build"
+  command = "npm --prefix netlify install --no-audit --no-fund && npm --prefix frontend ci && npm --prefix frontend run build"
   publish = "frontend/dist"
 
 [build.environment]
   NODE_VERSION = "24"
+  VITE_PUBLIC_DEMO = "true"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  included_files = ["local/schema.sql"]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/logistics/:splat"
+  status = 200
+  force = true
 
 [[redirects]]
   from = "/*"

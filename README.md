@@ -2,6 +2,8 @@
 
 Aplicación de logística para cotizar fletes en pesos argentinos, mantener la cartera de clientes y llevar la caja. La edición de portfolio usa empresas, tarifas y operaciones de ejemplo.
 
+[Probar la demo en Netlify](https://ostoich-logistica-demo.netlify.app/) · [Ver las pruebas de integración](https://github.com/AlanGarcilazo/ostoich-logistica-demo/actions/workflows/test.yml)
+
 ![Panel de operaciones de Ostoich](docs/panel-general.png)
 
 ## Abrir la copia local
@@ -90,6 +92,10 @@ Las pruebas de navegador requieren el frontend compilado y Chrome instalado. Tam
 
 El workflow de GitHub Actions inicia la instalación completa con PostgreSQL y ejecuta `tests/postgres-smoke.mjs` contra NestJS. Para ejecutar ese mismo control localmente, reservá una instalación de pruebas, configurá `OSTOICH_TEST_URL` con su URL y ejecutá `node tests/postgres-smoke.mjs`.
 
-## Frontend en Netlify
+## Demo pública en Netlify
 
-El archivo `netlify.toml` compila el frontend. Para conectarlo con NestJS desplegado, configurá `VITE_API_BASE_URL` con la URL HTTPS de la API terminada en `/api` y `WEB_ORIGIN` en NestJS con el origen de la interfaz. Esta versión está pensada para un operador local. Una publicación compartida que permita escritura requiere decidir cómo aislar los datos de cada visitante.
+La publicación usa React y una API de Netlify Functions en el mismo dominio. Cada navegador recibe una cookie de sesión y su propia base SQLite con seis clientes y doce cotizaciones. Los cambios se guardan en Netlify Blobs y se recuperan al recargar. Una escritura compara la versión leída con la guardada para proteger las operaciones concurrentes. La sesión dura siete días y una tarea diaria elimina las copias vencidas. Para probar, usá datos ficticios.
+
+El despliegue público utiliza las mismas reglas de cotización y caja que NestJS. La instalación con Docker ejecuta la versión relacional con PostgreSQL y Prisma. El workflow de integración verifica esa instalación al publicar cada cambio.
+
+Para desplegar una copia, importá el repositorio desde Netlify con la raíz del proyecto como directorio base. `netlify.toml` define el comando de compilación, las funciones y la redirección de `/api`. No hace falta configurar una clave de mapas para probar los siete corredores de referencia.

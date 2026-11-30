@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
 import { DomainError } from '../core/errors.ts';
+import { matchOperation, parseForm } from './endpoints.mjs';
 
 const types = {
   '.css': 'text/css',
@@ -20,30 +21,9 @@ async function body(req) {
     if (length > 16384) throw new DomainError(413, 'El formulario es demasiado grande.');
     chunks.push(chunk);
   }
-  try {
-    const data = JSON.parse(Buffer.concat(chunks).toString());
-    if (data && typeof data === 'object' && !Array.isArray(data)) return data;
-  } catch {
-    /* Use the same feedback for an incomplete body and invalid JSON. */
-  }
-  throw new DomainError(400, 'El formulario no tiene un formato válido.');
+  return parseForm(Buffer.concat(chunks).toString());
 }
 export function buildServer(ops, staticRoot) {
-  const routes = [
-    ['GET', /^\/api\/health$/, () => ({ app: 'ostoich', status: 'ok', database: 'sqlite' })],
-    ['GET', /^\/api\/dashboard$/, () => ops.dashboard()],
-    ['POST', /^\/api\/clients$/, (data) => ops.client(data)],
-    ['PUT', /^\/api\/clients\/([\w-]+)$/, (data, id) => ops.client(data, id)],
-    ['PUT', /^\/api\/tariffs\/([\w-]+)$/, (data, code) => ops.updateTariff(code, data)],
-    ['POST', /^\/api\/estimates$/, (data) => ops.estimate(data)],
-    ['POST', /^\/api\/quotes$/, (data) => ops.createQuote(data)],
-    [
-      'PATCH',
-      /^\/api\/quotes\/(\d+)\/status$/,
-      (data, number) => ops.changeStatus(Number(number), data),
-    ],
-    ['POST', /^\/api\/movements$/, (data) => ops.movement(data)],
-  ];
   return createServer(async (req, res) => {
     const json = (status, value) => {
       res.writeHead(status, {
@@ -63,15 +43,10 @@ export function buildServer(ops, staticRoot) {
         ) {
           throw new DomainError(403, 'Origen no permitido.');
         }
-        for (const [method, pattern, run] of routes) {
-          const match = pattern.exec(path);
-          if (req.method === method && match)
-            return json(
-              method === 'POST' ? 201 : 200,
-              await run(method === 'GET' ? {} : await body(req), match[1]),
-            );
-        }
-        throw new DomainError(404, 'La operación no existe.');
+        if (req.method === 'GET' && path === '/api/health')
+          return json(200, { app: 'ostoich', status: 'ok', database: 'sqlite' });
+        const run = matchOperation(req.method, path.slice('/api/'.length));
+        return json(req.method === 'POST' ? 201 : 200, await run(ops, req.method === 'GET' ? {} : await body(req)));
       }
       if (!['GET', 'HEAD'].includes(req.method)) throw new DomainError(405, 'Método no permitido.');
       const file = resolve(staticRoot, '.' + decodeURIComponent(path === '/' ? '/index.html' : path));

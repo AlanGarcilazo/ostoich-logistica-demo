@@ -29,9 +29,9 @@ function quoteRow(row) {
   };
 }
 export class SQLiteStore {
-  constructor(filename) {
+  constructor(filename, schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8')) {
     this.db = new DatabaseSync(filename);
-    this.db.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+    this.db.exec(schema);
   }
   async clients() {
     return this.db.prepare('SELECT * FROM client ORDER BY name COLLATE NOCASE').all();
