@@ -13,9 +13,27 @@ const prisma = new PrismaClient();
 const current = new AsyncLocalStorage<Operations>();
 const mapsKey = process.env.GOOGLE_ROUTES_API_KEY;
 async function start() {
-  const app = await createApi({ provide: Operations, scope: Scope.REQUEST, useFactory: () => current.getStore() });
+  const app = await createApi(
+    { provide: Operations, scope: Scope.REQUEST, useFactory: () => current.getStore() },
+    { bodyParser: false },
+  );
   await app.init();
-  return serverless(app.getHttpAdapter().getInstance());
+  return serverless(app.getHttpAdapter().getInstance(), {
+    // The Lambda adapter supplies a completed request with a Buffer instead of
+    // an open HTTP stream. Decode it before Nest reads the @Body parameter.
+    request(incoming: { method: string; body: unknown }) {
+      if (incoming.method === 'GET') return;
+      try {
+        if (Buffer.isBuffer(incoming.body)) {
+          incoming.body = JSON.parse(incoming.body.toString('utf8'));
+          return;
+        }
+      } catch {
+        // An empty or malformed form gets the same validation message.
+      }
+      throw new DomainError(400, 'El formulario no tiene un formato válido.');
+    },
+  });
 }
 let ready: ReturnType<typeof start> | undefined;
 

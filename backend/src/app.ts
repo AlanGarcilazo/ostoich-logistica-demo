@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Module, type Provider } from '@nestjs/common';
+import { Module, type NestApplicationOptions, type Provider } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DomainError } from '../../core/errors.ts';
 import { LogisticsController } from './logistics.controller.ts';
@@ -8,12 +8,12 @@ import { ApiErrors } from './api-errors.filter.ts';
 @Module({})
 class LogisticsModule {}
 
-export async function createApi(operations: Provider) {
+export async function createApi(operations: Provider, options: NestApplicationOptions = {}) {
   const app = await NestFactory.create({
     module: LogisticsModule,
     controllers: [LogisticsController],
     providers: [operations],
-  }, { logger: ['warn', 'error'], abortOnError: false });
+  }, { logger: ['warn', 'error'], abortOnError: false, ...options });
   app.useGlobalPipes({
     transform(value, metadata) {
       if (metadata.type === 'body' && (!value || typeof value !== 'object' || Array.isArray(value))) {

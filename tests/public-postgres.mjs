@@ -27,6 +27,10 @@ const other = second.headers.get('set-cookie')?.split(';')[0];
 assert.ok(other && other !== cookie);
 assert.equal((await value(second)).clients.length, 6);
 const name = 'Prueba en Netlify';
+const invalid = await handleRequest(new Request('https://demo.example/api/clients', {
+  method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{',
+}));
+assert.equal(invalid.status, 400);
 const client = await value(await call('clients', { method: 'POST', cookie, input: { name } }), 201);
 await value(await call('clients', { method: 'POST', cookie: other, input: { name } }), 201);
 assert.equal((await call('clients/' + client.id, { method: 'PUT', cookie: other, input: { name } })).status, 404);
